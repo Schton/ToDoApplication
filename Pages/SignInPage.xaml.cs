@@ -4,7 +4,7 @@ namespace ToDoApplication.Pages;
 
 public partial class SignInPage : ContentPage
 {
-    private AuthViewModel _authViewModel = new AuthViewModel();
+    private AuthViewModel _viewModel = new AuthViewModel();
 
     public SignInPage()
     {
@@ -13,15 +13,31 @@ public partial class SignInPage : ContentPage
 
     private async void OnSignInClicked(object sender, EventArgs e)
     {
-        var success = _authViewModel.Login(EmailEntry.Text, PasswordEntry.Text);
-        if (success)
+        // FIX 1: Null guard — if the user left a field empty, EmailEntry.Text is null,
+        // which crashes Uri.EscapeDataString() with "Value cannot be null"
+        string email = EmailEntry.Text?.Trim() ?? "";
+        string password = PasswordEntry.Text ?? "";
+
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
-            // Switch from the Login flow to the main Tabbed AppShell
+            await DisplayAlert("Error", "Please enter your email and password.", "OK");
+            return;
+        }
+
+        bool isValid = await _viewModel.SignIn(email, password);
+
+        if (isValid)
+        {
+            // FIX 2: Refresh tasks BEFORE navigating so the list is ready when the
+            // dashboard appears — no more blank screen on first login.
+            await App.SharedViewModel.RefreshTasksAsync();
+
+            // Replace the whole page stack with AppShell (tabs)
             Application.Current.MainPage = new AppShell();
         }
         else
         {
-            await DisplayAlert("Login Failed", "Invalid email or password.", "OK");
+            await DisplayAlert("Error", "Invalid email or password.", "OK");
         }
     }
 

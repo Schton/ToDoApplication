@@ -1,10 +1,13 @@
-﻿using ToDoApplication.ViewModels;
+﻿using System;
+using System.Threading.Tasks;
+using ToDoApplication.ViewModels;
+using ToDoApplication.Services;
 
 namespace ToDoApplication.Pages;
 
 public partial class SignUpPage : ContentPage
 {
-    private AuthViewModel _authViewModel = new AuthViewModel();
+    private readonly AuthViewModel _viewModel = new AuthViewModel();
 
     public SignUpPage()
     {
@@ -13,23 +16,54 @@ public partial class SignUpPage : ContentPage
 
     private async void OnSignUpClicked(object sender, EventArgs e)
     {
-        if (PasswordEntry.Text != ConfirmPasswordEntry.Text)
+        try
         {
-            await DisplayAlert("Error", "Passwords do not match!", "OK");
-            return;
-        }
+            string firstName = FirstNameEntry.Text ?? "";
+            string lastName = LastNameEntry.Text ?? "";
+            string email = EmailEntry.Text ?? "";
+            string password = PasswordEntry.Text ?? "";
+            string confirmPassword = ConfirmPasswordEntry.Text ?? "";
 
-        var success = _authViewModel.Register(UsernameEntry.Text, EmailEntry.Text, PasswordEntry.Text);
-        if (success)
-        {
-            await DisplayAlert("Success", "Account created!", "OK");
-            Application.Current.MainPage = new AppShell();
+            if (string.IsNullOrWhiteSpace(firstName) || string.IsNullOrWhiteSpace(lastName) ||
+                string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+            {
+                await DisplayAlert("Wait!", "Please fill in all the boxes.", "OK");
+                return;
+            }
+
+            if (!email.Contains("@") || !email.Contains("."))
+            {
+                await DisplayAlert("Invalid Email", "Please enter a valid email address.", "OK");
+                return;
+            }
+
+            if (password != confirmPassword)
+            {
+                await DisplayAlert("Oops!", "Your passwords do not match.", "OK");
+                return;
+            }
+
+            bool success = await _viewModel.SignUp(firstName, lastName, email, password);
+
+            if (success)
+            {
+                await DisplayAlert("Success!", "Account created. Please sign in.", "OK");
+                await Navigation.PopAsync();
+            }
+            else
+            {
+                await DisplayAlert("Error", "Registration failed. The email might already exist.", "OK");
+            }
         }
-        else
+        catch (Exception ex)
         {
-            await DisplayAlert("Error", "Email already in use.", "OK");
+            // This will show us exactly what's crashing
+            await DisplayAlert("CRASH DETAILS", ex.GetType().Name + ": " + ex.Message + "\n\n" + ex.StackTrace, "OK");
         }
     }
 
-    private async void OnSignInRedirectClicked(object sender, EventArgs e) => await Navigation.PopAsync();
+    private async void OnSignInRedirectClicked(object sender, EventArgs e)
+    {
+        await Navigation.PopAsync();
+    }
 }
